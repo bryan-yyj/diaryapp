@@ -1,0 +1,61 @@
+:root {
+  --paper: #f3ecdc;
+  --paper-deep: #ece3cf;
+  --graphite: #2e2b28;
+  --pencil: #6b6560;
+  --tomato: #e2553f;
+  --marigold: #f2b632;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--graphite);
+  font-family: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 0 0 clamp(16px, 8vw, 96px);
+  padding: 48px 16px 96px 0;
+}
+
+h1 {
+  font-family: "Noteworthy", "Segoe Print", cursive;
+  font-size: 2.6rem;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.squiggle {
+  display: block;
+  width: 150px;
+  height: 10px;
+  margin: 4px 0 28px;
+}
+
+h2 { font-size: 1.4rem; margin: 32px 0 4px; }
+
+a {
+  color: var(--tomato);
+  text-decoration-style: wavy;
+  text-underline-offset: 4px;
+}
+
+nav a { margin-right: 20px; }
+
+.note {
+  display: inline-block;
+  padding: 10px 16px;
+  background: var(--paper-deep);
+  border: 2px solid var(--graphite);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: 3px 4px 0 rgba(46, 43, 40, 0.15);
+}
+
+p { margin: 0 0 12px; }
+.muted { color: var(--pencil); }

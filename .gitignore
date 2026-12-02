@@ -1,0 +1,14 @@
+*.xcodeproj
+xcuserdata/
+DerivedData/
+.DS_Store
+node_modules/
+.wrangler/
+.dev.vars
+docs/
+.env
+.env.*
+*.p12
+*.pem
+*.key
+*.mobileprovision
