@@ -1,0 +1,10 @@
+Cobra-Chicken by Duckhive
+https://duckhive.itch.io/goose
+
+The download (Goose.zip) contains no license file. This is the license statement
+shown on the source page, copied on 2026-12-03:
+
+"CC0 license. Ricky can be used however you want for your projects, whether
+personally, educationally, or commercially. No credit needed."
+
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

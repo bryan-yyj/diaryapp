@@ -20,7 +20,18 @@ enum PhotoStore {
             withIntermediateDirectories: true,
             attributes: [.protectionKey: FileProtectionType.complete]
         )
+        protectExistingFiles()
         applyBackupPreference()
+    }
+
+    /// Gives complete file protection to what is already on disk, the diary database included.
+    /// Creation attributes alone don't reach folders and files that exist already.
+    static func protectExistingFiles() {
+        let manager = FileManager.default
+        let inside = (try? manager.contentsOfDirectory(at: baseDirectory, includingPropertiesForKeys: nil)) ?? []
+        for url in [baseDirectory] + inside {
+            try? manager.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+        }
     }
 
     /// Diary data is excluded from device backups unless the user opted in.
@@ -47,6 +58,7 @@ enum PhotoStore {
             try thumb.write(to: url(name, thumb: true), options: .completeFileProtection)
             return name
         } catch {
+            delete(name)   // never leave half a photo behind
             return nil
         }
     }

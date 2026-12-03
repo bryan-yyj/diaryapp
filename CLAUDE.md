@@ -1,4 +1,6 @@
-# Day Notes
+# Paper Trail — Scrapbook Diary
+
+App name (user decision): "Paper Trail — Scrapbook Diary"; the home screen label is "Paper Trail". Code, folders and targets keep the internal name `DayNotes`. App icon source: `tools/icon/taped-page.svg`.
 
 Free, private diary for teenagers. No subscription, no account at launch. Product source of truth: `docs/day-notes-product-brief.md`. **Follow it strictly. If something is not covered, ASK the user. Never assume.**
 

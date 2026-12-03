@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<rect width="1024" height="1024" fill="#F3ECDD"/>
+<g transform="translate(235 190) rotate(-40)">
+<path d="M-170.0 -48 L170.0 -48 L152.0 -24 L170.0 0 L152.0 24 L170.0 48 L-170.0 48 L-152.0 24 L-170.0 0 L-152.0 -24 Z" fill="#F2B632" fill-opacity="0.93"/>
+<path d="M-110.0 48 L-60.0 -48 M-35.0 48 L15.0 -48 M40.0 48 L90.0 -48" stroke="#FAF5E8" stroke-width="20" stroke-opacity="0.65"/>
+</g>
+<path d="M146 806 C 330 900 590 790 530 646 C 480 540 320 598 380 700 C 450 802 610 730 622 624" fill="none" stroke="#2E2B28" stroke-width="28" stroke-linecap="round" stroke-dasharray="1 56"/>
+<g transform="translate(512 470) scale(1.18) translate(-590 -440)">
+<path d="M604 480 L612 606 L668 541 Z" fill="#BC4130" stroke="#2E2B28" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M884 232 Q660 305 436 396 L604 480 Z" fill="#FAF5E8" stroke="#2E2B28" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M884 232 L604 480 L734 640 Q812 436 884 232 Z" fill="#E2553F" stroke="#2E2B28" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<polygon points="822,704 840,745 885,750 851,779 861,823 822,800 783,823 793,779 759,750 804,745" fill="#8FB996" stroke="#2E2B28" stroke-width="12" stroke-linejoin="round"/>
+</svg>

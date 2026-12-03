@@ -23,15 +23,40 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.daynotes
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_FILE: DayNotes/Info.plist
     info:
       path: DayNotes/Info.plist
       properties:
-        CFBundleDisplayName: Day Notes
+        CFBundleDisplayName: Paper Trail
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Day Notes uses the camera so you can take a photo for a diary entry. Photos stay on your phone.
-        NSFaceIDUsageDescription: Day Notes uses Face ID to open entries you have locked.
+        NSCameraUsageDescription: Paper Trail uses the camera so you can take a photo for a diary entry. Photos stay on your phone.
+        NSFaceIDUsageDescription: Paper Trail uses Face ID to open entries you have locked.
+  DayNotesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DayNotesTests
+    dependencies:
+      - target: DayNotes
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.daynotes.tests
+
+schemes:
+  DayNotes:
+    build:
+      targets:
+        DayNotes: all
+    run:
+      config: Debug
+      storeKitConfiguration: StoreKit/DayNotes.storekit
+    test:
+      config: Debug
+      targets:
+        - DayNotesTests

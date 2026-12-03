@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<rect width="1024" height="1024" fill="#F2B632"/>
+<g transform="rotate(-5 512 540)">
+<path d="M196 204 Q505 188 826 200 Q840 520 830 866 Q515 882 192 870 Q180 540 196 204 Z" fill="#2E2B28" fill-opacity="0.18" transform="translate(18 24)"/>
+<path d="M196 204 Q505 188 826 200 Q840 520 830 866 Q515 882 192 870 Q180 540 196 204 Z" fill="#F3ECDD" stroke="#2E2B28" stroke-width="15" stroke-linejoin="round"/>
+</g>
+<g transform="translate(392 206) rotate(-9)">
+<path d="M-150.0 -48 L150.0 -48 L132.0 -24 L150.0 0 L132.0 24 L150.0 48 L-150.0 48 L-132.0 24 L-150.0 0 L-132.0 -24 Z" fill="#F4B6A6" fill-opacity="0.93"/>
+<path d="M-90.0 48 L-40.0 -48 M-15.0 48 L35.0 -48 M60.0 48 L110.0 -48" stroke="#FAF5E8" stroke-width="20" stroke-opacity="0.65"/>
+</g>
+<polygon points="322,343 339,382 381,386 349,414 358,455 322,434 286,455 295,414 263,386 305,382" fill="#F2B632" stroke="#2E2B28" stroke-width="12" stroke-linejoin="round"/>
+<path d="M276 780 C 420 826 580 756 536 650 C 500 570 380 606 418 690 C 466 778 612 728 626 626" fill="none" stroke="#2E2B28" stroke-width="24" stroke-linecap="round" stroke-dasharray="1 50"/>
+<g >
+<path d="M604 480 L612 606 L668 541 Z" fill="#BC4130" stroke="#2E2B28" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M884 232 Q660 305 436 396 L604 480 Z" fill="#FAF5E8" stroke="#2E2B28" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M884 232 L604 480 L734 640 Q812 436 884 232 Z" fill="#E2553F" stroke="#2E2B28" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>
