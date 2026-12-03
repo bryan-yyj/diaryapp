@@ -32,6 +32,9 @@ struct StickerPack: Identifiable, Hashable {
     var tapes: [TapeDesign] = []
 
     var isFree: Bool { productID == nil }
+
+    /// The name where it is being bought: says what a paid pack is. Tray tabs use the short `name`.
+    var shopName: String { isFree ? name : "\(name) sticker pack" }
 }
 
 /// Every pack the app knows about. Artwork is drawn or bundled locally, so the whole shop

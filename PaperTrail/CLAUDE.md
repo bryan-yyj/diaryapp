@@ -59,7 +59,7 @@ The whole app should look like a page drawn in pencil on warm paper. Re-read thi
 - **Washi tape (from the drag-to-place spec, user request):** packs carry `tapes` (`TapeDesign`, ID `tape.<pack>.<name>`), tiles in `Resources/Tapes` made by `tools/make-tapes.swift`. In the tray, tap a tape to enter placement mode (`TapeBar`: Undo, Done; page scrolling is off): the first touch anchors one end, the other follows the finger, lift to place (12pt minimum). `TapeLayer` sits under stickers, clips to the page, and tiles the pattern at one fixed scale. Saved as `TapePlacement` (entry ID, asset ID, start/end in page widths, order) on Save entry.
 - Placements are `StickerPlacement` rows (entry ID, asset ID, x, y). Removing or moving never needs ownership; adding does. Deleting an entry deletes its placements.
 - Prices always come from StoreKit (`displayPrice`), never hard-coded. Previews work offline.
-- Tests live in `DayNotesTests/` (`xcodebuild ... test`). Keep adding a test for each store or placement rule.
+- Tests live in `PaperTrailTests/` (`xcodebuild ... test`). Keep adding a test for each store or placement rule.
 
 ## Writing page (user decisions)
 

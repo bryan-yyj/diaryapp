@@ -4,7 +4,7 @@
 import AppKit
 
 let H = 52
-let out = "DayNotes/Resources/Tapes"
+let out = "PaperTrail/Resources/Tapes"
 
 func rgb(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> CGColor {
     CGColor(srgbRed: r, green: g, blue: b, alpha: a)

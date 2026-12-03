@@ -120,7 +120,7 @@ struct StickerShopView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(pack.name)
+                    Text(pack.shopName)
                         .font(.title(21, relativeTo: .title3))
                         .foregroundStyle(Ink.graphite)
                     Text("\(pack.stickers.count) stickers\(pack.tapes.isEmpty ? "" : " · \(pack.tapes.count) tape\(pack.tapes.count == 1 ? "" : "s")") · \(pack.isFree ? "Free" : "One-time purchase")")
@@ -235,7 +235,7 @@ struct StickerShopView: View {
             }
             .buttonStyle(.plain)
             .disabled(store.busyProductID != nil || store.isRestoring)
-            .accessibilityLabel("Buy \(pack.name) for \(price), one-time purchase")
+            .accessibilityLabel("Buy \(pack.shopName) for \(price), one-time purchase")
         } else if store.loadState == .loading || store.loadState == .idle {
             Text("Loading price…")
                 .font(.hand(18))

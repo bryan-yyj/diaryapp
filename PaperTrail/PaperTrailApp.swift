@@ -4,7 +4,7 @@ import SwiftUI
 import SwiftData
 
 @main
-struct DayNotesApp: App {
+struct PaperTrailApp: App {
     let container: ModelContainer
     @State private var store = StoreManager(backend: StoreKitBackend())
     @AppStorage(Theme.storageKey) private var themeKey = Theme.paper.rawValue

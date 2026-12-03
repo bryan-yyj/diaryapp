@@ -9,12 +9,12 @@
       "localizations": [
         {
           "description": "Captions and doodles for loud, chaotic, soft days.",
-          "displayName": "Goose behaviour",
+          "displayName": "Goose Behaviour Sticker Pack",
           "locale": "en_US"
         }
       ],
       "productID": "com.example.daynotes.stickers.goose",
-      "referenceName": "Goose behaviour",
+      "referenceName": "Goose Behaviour Sticker Pack",
       "type": "NonConsumable"
     },
     {
@@ -24,12 +24,12 @@
       "localizations": [
         {
           "description": "Bakery, books, coffee and flowers.",
-          "displayName": "Cozy shops",
+          "displayName": "Cozy Shops Sticker Pack",
           "locale": "en_US"
         }
       ],
       "productID": "com.example.daynotes.stickers.cozy-shops",
-      "referenceName": "Cozy shops",
+      "referenceName": "Cozy Shops Sticker Pack",
       "type": "NonConsumable"
     },
     {
@@ -39,12 +39,12 @@
       "localizations": [
         {
           "description": "Hand-drawn pets, hearts and skies.",
-          "displayName": "Oreo doodle",
+          "displayName": "Oreo Doodle Sticker Pack",
           "locale": "en_US"
         }
       ],
       "productID": "com.example.daynotes.stickers.oreo-doodle",
-      "referenceName": "Oreo doodle",
+      "referenceName": "Oreo Doodle Sticker Pack",
       "type": "NonConsumable"
     },
     {
@@ -54,12 +54,12 @@
       "localizations": [
         {
           "description": "Bright little desk things.",
-          "displayName": "Desk daydreams",
+          "displayName": "Desk Daydreams Sticker Pack",
           "locale": "en_US"
         }
       ],
       "productID": "com.example.daynotes.stickers.desk-daydreams",
-      "referenceName": "Desk daydreams",
+      "referenceName": "Desk Daydreams Sticker Pack",
       "type": "NonConsumable"
     },
     {
@@ -69,12 +69,12 @@
       "localizations": [
         {
           "description": "Tiny pixel drinks and sweets.",
-          "displayName": "Super cute cafe",
+          "displayName": "Super Cute Cafe Sticker Pack",
           "locale": "en_US"
         }
       ],
       "productID": "com.example.daynotes.stickers.super-cute-cafe",
-      "referenceName": "Super cute cafe",
+      "referenceName": "Super Cute Cafe Sticker Pack",
       "type": "NonConsumable"
     }
   ],

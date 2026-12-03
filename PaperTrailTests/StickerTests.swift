@@ -1,7 +1,7 @@
 import XCTest
 import SwiftData
 import UIKit
-@testable import DayNotes
+@testable import PaperTrail
 
 final class StickerCatalogTests: XCTestCase {
     func testPackIDsAreUnique() {

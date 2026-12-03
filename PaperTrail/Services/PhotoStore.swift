@@ -4,6 +4,7 @@ import UIKit
 enum PhotoStore {
     static let backupKey = "backupEnabled"
 
+    /// The folder keeps the app's first internal name: renaming it would hide existing diaries.
     static var baseDirectory: URL {
         FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

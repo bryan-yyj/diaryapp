@@ -1,7 +1,7 @@
 import XCTest
 import SwiftData
 import UIKit
-@testable import DayNotes
+@testable import PaperTrail
 
 final class DayKeyTests: XCTestCase {
     private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int) -> Date {

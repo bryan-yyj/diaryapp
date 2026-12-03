@@ -1,6 +1,6 @@
-name: DayNotes
+name: PaperTrail
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: com.bryanyyj
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -12,21 +12,21 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
-  DayNotes:
+  PaperTrail:
     type: application
     platform: iOS
     sources:
-      - path: DayNotes
+      - path: PaperTrail
         excludes:
           - CLAUDE.md
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.daynotes
+        PRODUCT_BUNDLE_IDENTIFIER: com.bryanyyj.papertrail
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_FILE: DayNotes/Info.plist
+        INFOPLIST_FILE: PaperTrail/Info.plist
     info:
-      path: DayNotes/Info.plist
+      path: PaperTrail/Info.plist
       properties:
         CFBundleDisplayName: Paper Trail
         UILaunchScreen: {}
@@ -36,27 +36,27 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Paper Trail uses the camera so you can take a photo for a diary entry. Photos stay on your phone.
         NSFaceIDUsageDescription: Paper Trail uses Face ID to open entries you have locked.
-  DayNotesTests:
+  PaperTrailTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: DayNotesTests
+      - path: PaperTrailTests
     dependencies:
-      - target: DayNotes
+      - target: PaperTrail
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.daynotes.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.bryanyyj.papertrail.tests
 
 schemes:
-  DayNotes:
+  PaperTrail:
     build:
       targets:
-        DayNotes: all
+        PaperTrail: all
     run:
       config: Debug
-      storeKitConfiguration: StoreKit/DayNotes.storekit
+      storeKitConfiguration: StoreKit/PaperTrail.storekit
     test:
       config: Debug
       targets:
-        - DayNotesTests
+        - PaperTrailTests

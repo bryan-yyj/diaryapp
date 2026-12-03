@@ -1,6 +1,6 @@
 import XCTest
 import LocalAuthentication
-@testable import DayNotes
+@testable import PaperTrail
 
 @MainActor
 final class StoreManagerTests: XCTestCase {
@@ -20,6 +20,11 @@ final class StoreManagerTests: XCTestCase {
     func testPricesComeFromTheStore() {
         XCTAssertEqual(store.loadState, .loaded)
         XCTAssertEqual(store.displayPrice(goose), "$1.99")
+    }
+
+    func testPaidPacksSayTheyAreStickerPacksWhereTheyAreSold() {
+        XCTAssertEqual(goose.shopName, "Goose behaviour sticker pack")
+        XCTAssertEqual(StickerCatalog.starter.shopName, StickerCatalog.starter.name)
     }
 
     func testFreePackHasNoPriceAndIsAlwaysUsable() {

@@ -1,5 +1,5 @@
 import Foundation
-@testable import DayNotes
+@testable import PaperTrail
 
 /// A scriptable stand-in for StoreKit so purchase edge cases can be tested offline.
 final class FakeStoreBackend: StoreBackend, @unchecked Sendable {
