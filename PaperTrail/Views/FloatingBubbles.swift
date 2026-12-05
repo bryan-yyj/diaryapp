@@ -80,6 +80,8 @@ struct FloatingBubbleLayer: View {
     let regionBottom: CGFloat
     let onPop: (FloatingBubble) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Each bubble's measured size, so neighbours can keep clear of it.
+    @State private var sizes: [UUID: CGSize] = [:]
 
     private func region(in size: CGSize) -> CGRect {
         // Always at least a short band just above the bottom bar, so bubbles never cover the note box.
@@ -91,33 +93,114 @@ struct FloatingBubbleLayer: View {
     var body: some View {
         GeometryReader { geo in
             TimelineView(.animation(paused: bubbles.isEmpty)) { timeline in
+                let spots = BubbleSpread.positions(
+                    for: bubbles, sizes: sizes, now: timeline.date,
+                    size: geo.size, region: region(in: geo.size), still: reduceMotion
+                )
                 ZStack {
                     ForEach(bubbles) { bubble in
                         BubbleView(
                             bubble: bubble,
                             now: timeline.date,
-                            size: geo.size,
-                            region: region(in: geo.size),
+                            position: spots[bubble.id] ?? .zero,
                             still: reduceMotion,
-                            onPop: onPop
+                            onPop: onPop,
+                            onSize: { sizes[bubble.id] = $0 }
                         )
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
         }
+        .onChange(of: bubbles.map(\.id)) { _, ids in
+            sizes = sizes.filter { ids.contains($0.key) }
+        }
     }
 }
 
-private struct BubbleView: View {
-    let bubble: FloatingBubble
-    let now: Date
-    let size: CGSize
-    let region: CGRect
-    let still: Bool
-    let onPop: (FloatingBubble) -> Void
+/// Where each bubble is drawn: its own drift, then nudged so no two bubbles overlap.
+enum BubbleSpread {
+    /// Clear space kept between two bubbles.
+    static let gap: CGFloat = 8
+    /// How long a bubble takes to fly in from the edge.
+    static let flyIn: Double = 1.8
 
-    private var anchor: CGPoint {
+    struct Item {
+        let id: UUID
+        var center: CGPoint
+        let size: CGSize
+        /// Has finished flying in, so it is kept inside the free area.
+        let settled: Bool
+    }
+
+    static func positions(for bubbles: [FloatingBubble], sizes: [UUID: CGSize], now: Date,
+                          size: CGSize, region: CGRect, still: Bool) -> [UUID: CGPoint] {
+        var result: [UUID: CGPoint] = [:]
+        var items: [Item] = []
+        for bubble in bubbles {
+            let point = drift(bubble, now: now, size: size, region: region, still: still)
+            result[bubble.id] = point
+            // A popping bubble bursts where it is; the rest make room for each other.
+            guard bubble.poppedAt == nil, let measured = sizes[bubble.id] else { continue }
+            let settled = still || now.timeIntervalSince(bubble.born) >= flyIn
+            items.append(Item(id: bubble.id, center: point, size: measured, settled: settled))
+        }
+        separate(&items, region: region, width: size.width)
+        for item in items { result[item.id] = item.center }
+        return result
+    }
+
+    /// Pushes overlapping bubbles apart along the line between them, a little at a time,
+    /// keeping settled ones inside the free area. Smooth from frame to frame, so nothing jumps.
+    static func separate(_ items: inout [Item], region: CGRect, width: CGFloat) {
+        guard items.count > 1 else { clamp(&items, region: region, width: width); return }
+        for _ in 0..<12 {
+            var moved = false
+            for i in items.indices {
+                for j in items.indices where j > i {
+                    let a = items[i], b = items[j]
+                    let dx = b.center.x - a.center.x, dy = b.center.y - a.center.y
+                    let overlapX = (a.size.width + b.size.width) / 2 + gap - abs(dx)
+                    let overlapY = (a.size.height + b.size.height) / 2 + gap - abs(dy)
+                    guard overlapX > 0.5, overlapY > 0.5 else { continue }
+                    moved = true
+
+                    // Side by side only if both fit across the screen; otherwise stack them.
+                    let fitsAcross = a.size.width + b.size.width + gap <= width - 8
+                    var ux = fitsAcross ? dx : 0, uy = dy
+                    if abs(ux) < 0.01 && abs(uy) < 0.01 { uy = 1; ux = 0 }   // same spot: stack
+                    let length = (ux * ux + uy * uy).squareRoot()
+                    ux /= length; uy /= length
+                    // Distance along that line that clears the overlap on one axis.
+                    let alongX = abs(ux) > 0.001 ? overlapX / abs(ux) : .infinity
+                    let alongY = abs(uy) > 0.001 ? overlapY / abs(uy) : .infinity
+                    let push = min(alongX, alongY) / 2
+                    items[i].center.x -= ux * push; items[i].center.y -= uy * push
+                    items[j].center.x += ux * push; items[j].center.y += uy * push
+                }
+            }
+            clamp(&items, region: region, width: width)
+            if !moved { break }
+        }
+    }
+
+    /// Keeps settled bubbles on screen and inside the free area.
+    private static func clamp(_ items: inout [Item], region: CGRect, width: CGFloat) {
+        for i in items.indices where items[i].settled {
+            let half = CGSize(width: items[i].size.width / 2, height: items[i].size.height / 2)
+            if width > half.width * 2 + 8 {
+                items[i].center.x = min(max(items[i].center.x, half.width + 4), width - half.width - 4)
+            }
+            if region.height > half.height * 2 {
+                items[i].center.y = min(max(items[i].center.y, region.minY + half.height), region.maxY - half.height)
+            } else {
+                items[i].center.y = region.midY
+            }
+        }
+    }
+
+    /// The bubble's own path: flying in from its edge, then drifting round its spot.
+    static func drift(_ bubble: FloatingBubble, now: Date, size: CGSize, region: CGRect, still: Bool) -> CGPoint {
         let a = bubble.anchor
         var y = region.minY + a.y * region.height
         let pad: CGFloat = 56
@@ -126,21 +209,19 @@ private struct BubbleView: View {
         } else {
             y = region.midY
         }
-        return CGPoint(x: region.minX + a.x * region.width, y: y)
-    }
+        let anchor = CGPoint(x: region.minX + a.x * region.width, y: y)
 
-    private var position: CGPoint {
         let t = now.timeIntervalSinceReferenceDate
         let age = now.timeIntervalSince(bubble.born)
-        let drift = still ? .zero : CGSize(
+        let wobble = still ? .zero : CGSize(
             width: CGFloat(sin(t * 0.55 + bubble.phase) * 14 + sin(t * 0.21 + bubble.phase * 2) * 8),
             height: CGFloat(cos(t * 0.42 + bubble.phase) * 12)
         )
-        let home = CGPoint(x: anchor.x + drift.width, y: anchor.y + drift.height)
+        let home = CGPoint(x: anchor.x + wobble.width, y: anchor.y + wobble.height)
         if still { return home }
 
         // Fly in from the edge, easing out so it settles into drifting.
-        let p = min(1, max(0, age / 1.8))
+        let p = min(1, max(0, age / flyIn))
         let eased = CGFloat(1 - pow(1 - p, 3))
         let from: CGPoint
         switch bubble.edge {
@@ -150,6 +231,15 @@ private struct BubbleView: View {
         }
         return CGPoint(x: from.x + (home.x - from.x) * eased, y: from.y + (home.y - from.y) * eased)
     }
+}
+
+private struct BubbleView: View {
+    let bubble: FloatingBubble
+    let now: Date
+    let position: CGPoint
+    let still: Bool
+    let onPop: (FloatingBubble) -> Void
+    let onSize: (CGSize) -> Void
 
     private var opacity: Double {
         let age = now.timeIntervalSince(bubble.born)
@@ -174,7 +264,8 @@ private struct BubbleView: View {
                 .font(.hand(18))
                 .foregroundStyle(Ink.graphite)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 170)
+                // Narrow enough that two bubbles fit side by side on a phone.
+                .frame(maxWidth: 150)
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 22)
@@ -187,6 +278,7 @@ private struct BubbleView: View {
                     }
                     .accessibilityHidden(true)
                 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
                 .overlay {
                     if bubble.poppedAt != nil {
                         Burst(progress: popProgress)

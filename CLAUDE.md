@@ -18,7 +18,7 @@ Free, private diary for teenagers. No subscription, no account at launch. Produc
 | --- | --- |
 | iOS app | Swift, SwiftUI, Xcode, iOS 17+ |
 | Local DB | SwiftData (`Entry` model; photo files stored separately on disk) |
-| Photos / lock | PhotosUI `PhotosPicker`, UIKit camera bridge, LocalAuthentication |
+| Photos / lock | PhotosUI `PhotosPicker`, AVFoundation camera (user decision), LocalAuthentication |
 | Backend | Cloudflare Workers (TypeScript), Wrangler, in `backend/` |
 | Sync (later, opt-in only) | D1, private R2, Sign in with Apple, `/v1` API. **Not built yet.** |
 

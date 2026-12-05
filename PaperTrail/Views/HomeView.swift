@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var editorMode: EditorMode?
     @State private var showAddMenu = false
     @State private var showSettings = false
+    @State private var showShop = false
     @AppStorage(Tour.seenKey) private var seenTour = false
     @State private var tourStep = 0
     /// The unfinished page, if there is one.
@@ -41,15 +42,20 @@ struct HomeView: View {
                                 month: $month,
                                 selected: $selected,
                                 marked: datesWithEntries,
+                                moods: Mood.byDay(entries),
+                                weekOnly: selected != nil,
                                 onPick: { _ in
                                     showAddMenu = false
                                     timelineOpen = true
                                     DispatchQueue.main.async {
-                                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("timeline", anchor: .top) }
+                                        withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("top", anchor: .top) }
                                     }
                                 }
                             )
+                            .id("top")
                             .tourSpot(.calendar)
+                            // With a day open, the month folds to its week and the day's timeline moves up.
+                            if selected != nil { closeHandle }
                             if draft != nil { draftCard }
                             if let selected {
                                 DayTimeline(
@@ -66,8 +72,10 @@ struct HomeView: View {
                         }
                         .padding(.horizontal, 20)
                         .padding(.top, 12)
-                        .padding(.bottom, 24)
+                        // Room to scroll the last thing clear of the shop bubble.
+                        .padding(.bottom, 80)
                     }
+                    .overlay(alignment: .bottomTrailing) { shopBubble }
                     // The bar sits below the content instead of over it, so nothing is clouded.
                     .safeAreaInset(edge: .bottom, spacing: 0) { navBar }
                 }
@@ -93,6 +101,7 @@ struct HomeView: View {
                 if seenTour, let draft, draft.wasOpen, !draft.isLocked { editorMode = .write }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showShop) { StickerShopView(onUse: { showShop = false }) }
             // The tour's hands-on steps: the writer opens the menu, then the diary.
             .onChange(of: showAddMenu) { _, open in if open { advanceTour(.openMenu) } }
             .onChange(of: editorMode) { _, mode in if mode != nil { advanceTour(.openDiary) } }
@@ -106,6 +115,33 @@ struct HomeView: View {
         let next = Tour.index(after: action, at: tourStep, in: Tour.home)
         // Never store a step past the end: the overlay may still redraw while it leaves.
         if next < Tour.home.count { tourStep = next } else { seenTour = true }
+    }
+
+    /// A pencil line under the week: tap it, or pull it down, to fold the timeline away
+    /// and get the whole month back.
+    private var closeHandle: some View {
+        Button { closeDay() } label: {
+            VStack(spacing: 4) {
+                SketchLine(seed: 9)
+                    .stroke(Ink.graphite.opacity(0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .frame(width: 60, height: 4)
+                Text("Show month")
+                    .font(.hand(15, relativeTo: .footnote))
+                    .foregroundStyle(Ink.pencil)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { drag in
+            if drag.translation.height > 30 { closeDay() }
+        })
+        .accessibilityLabel("Show the whole month")
+        .accessibilityHint("Hides this day's timeline")
+    }
+
+    private func closeDay() {
+        withAnimation(.easeOut(duration: 0.25)) { selected = nil }
     }
 
     /// The unfinished page: continue it or discard it. Shows none of what's on it.
@@ -175,6 +211,37 @@ struct HomeView: View {
         .padding(.top, 14)
     }
 
+    /// A small way into the sticker shop, floating above the bar on the right.
+    private var shopBubble: some View {
+        Button {
+            showAddMenu = false
+            showShop = true
+        } label: {
+            VStack(spacing: 0) {
+                Doodle(shape: ShoppingBagShape(), fill: Ink.blush).frame(width: 20, height: 22)
+                Text("Shop")
+                    .font(.hand(13, relativeTo: .caption))
+                    .foregroundStyle(Ink.graphite)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(width: 56, height: 56)
+            .background {
+                ZStack {
+                    Circle().fill(Ink.graphite.opacity(0.14)).offset(x: 2, y: 3)
+                    Circle().fill(Ink.paperDeep)
+                    SketchCircle(seed: 27, wobble: 0.7).stroke(Ink.graphite.opacity(0.75), lineWidth: 1.5)
+                }
+                .accessibilityHidden(true)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Sticker shop")
+        .padding(.trailing, 20)
+        .padding(.bottom, 12)
+    }
+
     // MARK: Bottom navbar
 
     private let navHeight: CGFloat = 66
@@ -186,9 +253,11 @@ struct HomeView: View {
                 CalendarDoodle().frame(width: 28, height: 26)
             } action: {
                 showAddMenu = false
-                month = Date()
-                selected = Date()
                 timelineOpen = true
+                withAnimation(.easeOut(duration: 0.25)) {
+                    month = Date()
+                    selected = Date()
+                }
             }
 
             Button { toggleMenu() } label: {
@@ -364,6 +433,20 @@ private struct CameraShape: Shape {
     }
 }
 
+private struct ShoppingBagShape: Shape {
+    func path(in r: CGRect) -> Path {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y)
+        }
+        var path = Path()
+        path.move(to: p(0.14, 0.32)); path.addLine(to: p(0.86, 0.32)); path.addLine(to: p(0.96, 0.96))
+        path.addLine(to: p(0.04, 0.98)); path.closeSubpath()
+        path.move(to: p(0.32, 0.46))
+        path.addCurve(to: p(0.68, 0.46), control1: p(0.30, -0.08), control2: p(0.70, -0.08))
+        return path
+    }
+}
+
 private struct GearShape: Shape {
     func path(in r: CGRect) -> Path {
         let c = CGPoint(x: r.midX, y: r.midY)
@@ -405,6 +488,10 @@ private struct CalendarGrid: View {
     @Binding var month: Date
     @Binding var selected: Date?
     let marked: Set<String>
+    /// The face for each day that has one. It takes the place of the number and dot.
+    let moods: [String: Mood]
+    /// Only the selected day's week, in one line.
+    var weekOnly = false
     let onPick: (Date) -> Void
 
     private var cal: Calendar { .current }
@@ -417,6 +504,12 @@ private struct CalendarGrid: View {
         let lead = (cal.component(.weekday, from: start) - cal.firstWeekday + 7) % 7
         let dates: [Date?] = range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: start) }
         return Array(repeating: nil, count: lead) + dates
+    }
+
+    /// The seven days of the selected day's week, spilling into the next or last month if needed.
+    private var week: [Date] {
+        guard let selected, let start = cal.dateInterval(of: .weekOfYear, for: selected)?.start else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
     }
 
     private var weekdays: [String] {
@@ -443,11 +536,17 @@ private struct CalendarGrid: View {
             }
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
-                ForEach(Array(days.enumerated()), id: \.offset) { index, date in
-                    if let date {
+                if weekOnly {
+                    ForEach(Array(week.enumerated()), id: \.element) { index, date in
                         dayCell(date, index: index)
-                    } else {
-                        Color.clear.frame(height: 46)
+                    }
+                } else {
+                    ForEach(Array(days.enumerated()), id: \.offset) { index, date in
+                        if let date {
+                            dayCell(date, index: index)
+                        } else {
+                            Color.clear.frame(height: 46)
+                        }
                     }
                 }
             }
@@ -476,9 +575,9 @@ private struct CalendarGrid: View {
             .padding(.leading, 16)
             Spacer()
             HandButton(title: "‹") { shiftMonth(-1) }
-                .accessibilityLabel("Previous month")
+                .accessibilityLabel(weekOnly ? "Previous week" : "Previous month")
             HandButton(title: "›") { shiftMonth(1) }
-                .accessibilityLabel("Next month")
+                .accessibilityLabel(weekOnly ? "Next week" : "Next month")
         }
     }
 
@@ -486,8 +585,12 @@ private struct CalendarGrid: View {
         let isSelected = selected.map { cal.isDate(date, inSameDayAs: $0) } ?? false
         let isToday = cal.isDateInToday(date)
         let hasEntries = marked.contains(DayKey.make(date))
+        let mood = moods[DayKey.make(date)]
         return Button {
-            selected = date
+            withAnimation(.easeOut(duration: 0.25)) {
+                selected = date
+                month = date
+            }
             onPick(date)
         } label: {
             VStack(spacing: 1) {
@@ -498,7 +601,12 @@ private struct CalendarGrid: View {
                     .fill(hasEntries ? Ink.graphite : Color.clear)
                     .frame(width: 5, height: 5)
             }
+            // A day with a face shows only the face, over where the number was.
+            .opacity(mood == nil ? 1 : 0)
             .frame(maxWidth: .infinity, minHeight: 46)
+            .overlay {
+                if let mood { MoodFace(mood: mood).padding(4) }
+            }
             .background {
                 ZStack {
                     if isToday && !isSelected {
@@ -517,10 +625,19 @@ private struct CalendarGrid: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
-        .accessibilityValue(hasEntries ? "has entries" : "")
+        .accessibilityValue(mood.map { "has entries, mood \($0.name.lowercased())" } ?? (hasEntries ? "has entries" : ""))
     }
 
+    /// Arrows step by week while one week shows, by month otherwise.
     private func shiftMonth(_ delta: Int) {
+        if weekOnly, let selected, let next = cal.date(byAdding: .weekOfYear, value: delta, to: selected) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                self.selected = next
+                month = next
+            }
+            onPick(next)
+            return
+        }
         if let next = cal.date(byAdding: .month, value: delta, to: month) { month = next }
     }
 }
@@ -618,6 +735,9 @@ private struct TimelineRow: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .accessibilityHidden(true)
 
+            // A note-only entry lines its first line up with the time, so a one-line note sits
+            // level with it. A photo or a locked card still starts at the top.
+            HStack(alignment: isNoteOnly ? .firstTextBaseline : .top, spacing: 8) {
             Text(entry.createdAt.formatted(date: .omitted, time: .shortened))
                 .font(.hand(16, relativeTo: .footnote))
                 .foregroundStyle(Ink.graphite)
@@ -646,8 +766,11 @@ private struct TimelineRow: View {
                     Spacer().frame(height: 18)
                 }
             }
+            }
         }
     }
+
+    private var isNoteOnly: Bool { !entry.isLocked && entry.photoFileName == nil }
 
     @ViewBuilder
     private var card: some View {

@@ -12,8 +12,12 @@ struct EntryEditor: View {
     /// When this page was started. Shown on the page.
     @State private var startedAt = Date()
 
-    @State private var note = ""
-    @State private var image: UIImage?
+    /// The writing and where the pictures sit in it.
+    @State private var content = PageContent()
+    /// The pictures themselves, by block.
+    @State private var images: [UUID: UIImage] = [:]
+    /// Where the writing cursor last was, so a new picture goes there.
+    @State private var caret: PageContent.Caret?
     @State private var isLocked = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var showCamera = false
@@ -37,6 +41,8 @@ struct EntryEditor: View {
     // Submitting is final, so say so first (until "Don't show again" is ticked).
     @AppStorage(SubmitNotice.skipKey) private var skipNotice = false
     @State private var showNotice = false
+    /// The face chosen above Save entry, if any.
+    @State private var mood: Mood?
     @State private var submitted = false
     @AppStorage(Tour.seenEditorKey) private var seenEditorTour = false
     @State private var editorTourStep = 0
@@ -51,7 +57,14 @@ struct EntryEditor: View {
     @State private var trayTopGlobal: CGFloat = .greatestFiniteMagnitude
     @State private var screenOrigin: CGPoint = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @FocusState private var focused: Bool
+    /// Which piece of writing has the keyboard.
+    @FocusState private var field: PageField?
+    private var focused: Bool { field != nil }
+    /// The picture showing its corner handles, and its size when the current drag began.
+    @State private var resizing: UUID?
+    @State private var resizeStart: Double?
+    /// The writing was going on when the picture was asked for, so carry on under it.
+    @State private var resumeTyping = false
 
     // Floating prompt bubbles (new entries only).
     @State private var bubbles: [FloatingBubble] = []
@@ -65,26 +78,28 @@ struct EntryEditor: View {
     /// More bubbles drift in from the edges if nothing has been picked for this long.
     private let spawnEvery: TimeInterval = 10
 
-    private var canSave: Bool {
-        image != nil || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    private var canSave: Bool { !content.blocks.isEmpty || !noteIsEmpty }
 
     private var hasLiveBubbles: Bool { bubbles.contains(where: \.isLive) }
 
-    private var noteIsEmpty: Bool { note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var noteIsEmpty: Bool { content.text.isEmpty }
+
+    /// The writing at the bottom of the page: where tapping and popped questions lead.
+    private var lastField: PageField { content.blocks.last.map { .block($0.id) } ?? .lead }
 
     /// How many bubbles fit in the free area below the page (about one per 80pt of height).
     private var bubbleCapacity: Int {
         guard saveTop > 0, pageFrame.maxY > 0 else { return 3 }
-        return max(2, min(6, Int((saveTop - pageFrame.maxY - 12) / 80)))
+        return max(2, min(6, Int((saveTop - pageFrame.maxY - 12) / 95)))
     }
 
     /// The writing space is roomy, and only shorter while bubbles need somewhere to float.
     private var noteLines: Int { focused || !hasLiveBubbles ? 12 : 4 }
 
     private var draft: EntryDraft {
-        EntryDraft(note: note, isLocked: isLocked, pinned: pinned, stickers: stickers, tapes: tapes,
-                   hasPhoto: image != nil, wasOpen: true)
+        EntryDraft(note: content.lead, isLocked: isLocked, pinned: pinned, stickers: stickers, tapes: tapes,
+                   hasPhoto: !content.blocks.isEmpty, wasOpen: true, mood: mood?.rawValue,
+                   blocks: content.blocks)
     }
 
     var body: some View {
@@ -102,7 +117,6 @@ struct EntryEditor: View {
                             question: pinned,
                             onDismissQuestion: { pinned = nil },
                             onTapQuestion: { switchQuestion() },
-                            hasPhoto: image != nil,
                             stickers: stickers,
                             tapes: tapes,
                             decorating: decorating,
@@ -113,12 +127,7 @@ struct EntryEditor: View {
                             discards: { StickerPlacements.isOverBin(finger: $0, trayTop: trayTopGlobal) },
                             tapePlacing: tapeMode,
                             onAddTape: { tapes.append($0) },
-                            photo: {
-                                if let image {
-                                    Image(uiImage: image).resizable().scaledToFill()
-                                }
-                            },
-                            note: { noteField }
+                            content: { writingAndPictures }
                         )
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("editor")) } action: { pageFrame = $0 }
                         .overlay(alignment: .topLeading) { if touring { tourPlaces } }
@@ -130,12 +139,13 @@ struct EntryEditor: View {
                 .scrollDismissesKeyboard(.interactively)
                 // While placing tape, a drag on the page draws a strip instead of scrolling.
                 .scrollDisabled(tapeMode != nil)
-                .onChange(of: focused) { _, typing in
-                    guard typing else { return }
+                .onChange(of: field) { old, new in
+                    if new != nil { resizing = nil }
+                    guard old == nil, new != nil else { return }
                     // Bubbles make way, and the writing space comes to the top, above the keyboard.
                     BubbleField.retireAll(&bubbles)
                     showMore = false
-                    guard note.count < 200 else { return }
+                    guard content.blocks.isEmpty, content.lead.count < 200 else { return }
                     Task {
                         try? await Task.sleep(for: .milliseconds(350))
                         withAnimation { scroller.scrollTo("note", anchor: .top) }
@@ -159,7 +169,16 @@ struct EntryEditor: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { trayTopGlobal = $0 }
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                bottomBar
+                VStack(spacing: 0) {
+                    // Out of the way while typing, decorating or being shown around.
+                    if !focused && !decorating && !touring {
+                        MoodRow(selected: $mood)
+                            .transition(.opacity)
+                    }
+                    bottomBar
+                }
+                // Prompt bubbles stop above the faces.
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("editor")).minY } action: { saveTop = $0 }
             }
 
             // Bubbles hover in the free space below the note box; only the bubbles take taps.
@@ -216,7 +235,6 @@ struct EntryEditor: View {
             try? await Task.sleep(for: .milliseconds(300))
             if !Task.isCancelled { keepDraft(open: true) }
         }
-        .onChange(of: image) { _, photo in if ready { DraftStore.savePhoto(photo) } }
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active else { return }
             keepDraft(open: true)
@@ -252,9 +270,9 @@ struct EntryEditor: View {
                 startBubbles()
             }
         }) {
-            CameraPicker(
+            CameraScreen(
                 onPick: { picked in
-                    setPhoto(picked)
+                    addPhoto(picked)
                     showCamera = false
                 },
                 onGallery: {
@@ -263,7 +281,6 @@ struct EntryEditor: View {
                 },
                 onClose: { showCamera = false }
             )
-            .ignoresSafeArea()
         }
         .photosPicker(isPresented: $showGallery, selection: $pickerItem, matching: .images)
         .alert("Paper Trail", isPresented: Binding(
@@ -313,7 +330,7 @@ struct EntryEditor: View {
                 .accessibilityLabel("Skip prompts")
             }
             if focused {
-                HandButton(title: "Done") { focused = false }
+                HandButton(title: "Done") { field = nil }
                     .accessibilityHint("Hides the keyboard")
             }
         }
@@ -321,30 +338,149 @@ struct EntryEditor: View {
         .padding(.top, 6)
     }
 
-    /// Plain handwriting on the page, like the saved entry, with plenty of room to write.
-    private var noteField: some View {
-        TextField(
-            "",
-            text: $note,
-            prompt: Text("Write a note…").foregroundStyle(Ink.pencil),
-            axis: .vertical
+    /// Writing and pictures in page order. Only the writing at the bottom gets the roomy space.
+    @ViewBuilder
+    private var writingAndPictures: some View {
+        // Above the first picture the line only shows once there is something on it.
+        if content.blocks.isEmpty || !content.lead.isEmpty || field == .lead {
+            noteField($content.lead, as: .lead)
+                .id("note")
+        }
+        ForEach(content.blocks) { block in
+            PagePhoto(scale: block.size) {
+                if let image = images[block.id] {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            } controls: {
+                pictureControls(block)
+            }
+            noteField(writing(under: block.id), as: .block(block.id))
+        }
+    }
+
+    /// The writing under one picture, found by the picture, never by position: a text box
+    /// can still be closing after its picture has been taken off the page.
+    private func writing(under id: UUID) -> Binding<String> {
+        Binding(
+            get: { content.blocks.first { $0.id == id }?.text ?? "" },
+            set: { content.setText($0, under: id) }
         )
-        .font(.hand(21))
-        .foregroundStyle(Ink.graphite)
-        .lineSpacing(5)
-        .lineLimit(noteLines...)
-        .focused($focused)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// Plain handwriting on the page, like the saved entry, with plenty of room to write.
+    private func noteField(_ text: Binding<String>, as target: PageField) -> some View {
+        let isLast = target == lastField
+        let block: UUID? = if case .block(let id) = target { id } else { nil }
+        return NoteField(
+            text: text,
+            prompt: isLast ? (content.blocks.isEmpty ? "Write a note…" : "Keep writing…") : "",
+            lines: isLast ? noteLines : 1,
+            field: $field,
+            target: target,
+            onCaret: { caret = PageContent.Caret(block: block, offset: $0) }
+        )
+        // On iOS 17 the cursor can't be read, so a picture goes after the writing last touched.
+        .onChange(of: field) { _, new in
+            if new == target { caret = PageContent.Caret(block: block, offset: text.wrappedValue.utf16.count) }
+        }
+        .accessibilityLabel(isLast ? "Note" : "Note between pictures")
+    }
+
+    /// Tap a picture to get its four corners; drag any of them to make it smaller or bigger.
+    private func pictureControls(_ block: PageBlock) -> some View {
+        let selected = resizing == block.id && !decorating
+        return ZStack {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    field = nil
+                    withAnimation(.easeOut(duration: 0.15)) { resizing = selected ? nil : block.id }
+                }
+                .accessibilityElement()
+                .accessibilityLabel("Photo")
+                .accessibilityValue("\(Int((block.size * 100).rounded())) percent size")
+                .accessibilityHint("Tap to show resize corners")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: content.resize(block.id, to: block.size + 0.1)
+                    case .decrement: content.resize(block.id, to: block.size - 0.1)
+                    @unknown default: break
+                    }
+                }
+            if selected {
+                SketchRect(seed: 72, wobble: 0.8)
+                    .stroke(Ink.lavenderDeep, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                cornerHandle(block, right: false, bottom: false)
+                cornerHandle(block, right: true, bottom: false)
+                cornerHandle(block, right: false, bottom: true)
+                cornerHandle(block, right: true, bottom: true)
+            }
+            // The x makes way for the corner while resizing, moving to the middle.
+            removeButton(block.id)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: selected ? .center : .topTrailing)
+        }
+    }
+
+    private func cornerHandle(_ block: PageBlock, right: Bool, bottom: Bool) -> some View {
+        let corner: Alignment = bottom ? (right ? .bottomTrailing : .bottomLeading) : (right ? .topTrailing : .topLeading)
+        return ZStack {
+            SketchCircle(seed: 73, wobble: 0.4).fill(Ink.marigold)
+            SketchCircle(seed: 73, wobble: 0.4).stroke(Ink.graphite, lineWidth: 1.4)
+        }
+        .frame(width: 20, height: 20)
+        .frame(width: 44, height: 44)
         .contentShape(Rectangle())
-        .onTapGesture { focused = true }
-        .id("note")
+        // Centred on the corner itself.
+        .offset(x: right ? 14 : -14, y: bottom ? 14 : -14)
+        .highPriorityGesture(
+            // Global space: the corner moves while it is being dragged.
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { value in
+                    let start = resizeStart ?? block.size
+                    resizeStart = start
+                    content.resize(block.id, to: PictureSize.dragged(
+                        from: start, dx: value.translation.width, dy: value.translation.height,
+                        right: right, bottom: bottom,
+                        fullWidth: pageFrame.width, fullHeight: PagePhoto<EmptyView, EmptyView>.fullHeight))
+                }
+                .onEnded { _ in resizeStart = nil }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+        .accessibilityHidden(true)
+    }
+
+    private func removeButton(_ id: UUID) -> some View {
+        Button { removePhoto(id) } label: {
+            Text("×")
+                .font(.hand(24))
+                .foregroundStyle(Ink.graphite)
+                .frame(width: 30, height: 30)
+                .background {
+                    ZStack {
+                        SketchCircle(seed: 71, wobble: 0.5).fill(Ink.paper.opacity(0.9))
+                        SketchCircle(seed: 71, wobble: 0.5).stroke(Ink.graphite.opacity(0.7), lineWidth: 1.2)
+                    }
+                    .accessibilityHidden(true)
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(4)
+        // Gone while decorating, so stickers and tape can go over the picture.
+        .opacity(decorating ? 0 : 1)
+        .disabled(decorating)
+        .accessibilityLabel("Remove photo")
     }
 
     /// "+" for the photo and lock, Save in the middle, the wand on the right.
     private var bottomBar: some View {
         HStack(spacing: 12) {
             Button {
-                focused = false
+                if !showMore { resumeTyping = focused }
+                field = nil
                 withAnimation(.easeOut(duration: 0.15)) { showMore.toggle() }
             } label: {
                 Text(showMore ? "×" : "+")
@@ -383,9 +519,6 @@ struct EntryEditor: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.frame(in: .named("editor")).minY
-        } action: { saveTop = $0 }
     }
 
     @ViewBuilder
@@ -397,13 +530,10 @@ struct EntryEditor: View {
                     .onTapGesture { showMore = false }
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    if CameraPicker.isUsable {
-                        menuRow(image == nil ? "Take a photo" : "Retake photo") { showCamera = true }
+                    if CameraScreen.isUsable {
+                        menuRow("Take a photo") { showCamera = true }
                     }
                     menuRow("Choose a photo") { showGallery = true }
-                    if image != nil {
-                        menuRow("Remove photo", color: Ink.pencil) { image = nil }
-                    }
                     SketchLine(seed: 19).stroke(Ink.graphite.opacity(0.35), lineWidth: 1).frame(height: 4)
                     Toggle(isOn: lockBinding) {
                         Text("Lock this entry")
@@ -484,7 +614,7 @@ struct EntryEditor: View {
             }
         }
         pinned = bubble.text
-        focused = true
+        field = lastField
     }
 
     private func skipPrompts() {
@@ -497,7 +627,7 @@ struct EntryEditor: View {
         // No new bubbles while decorating: they would float over the sticker collection.
         guard !decorating else { return }
         let old = pinned
-        focused = false
+        field = nil
         pinned = nil
         skippedPrompts = false
         lastSpawn = Date()
@@ -551,7 +681,7 @@ struct EntryEditor: View {
     /// Pulls the sticker collection up, or puts it away.
     private func setDecorating(_ on: Bool) {
         if !on { tapeMode = nil }
-        if on { focused = false }
+        if on { field = nil; resizing = nil }
         withAnimation(.easeOut(duration: 0.25)) { decorating = on }
     }
 
@@ -594,8 +724,29 @@ struct EntryEditor: View {
 
     // MARK: Actions
 
-    private func setPhoto(_ picked: UIImage) {
-        image = picked
+    /// Drops the picture in where the writing cursor was: text, picture, text.
+    private func addPhoto(_ picked: UIImage) {
+        let id = UUID()
+        images[id] = picked
+        DraftStore.savePhoto(picked, id: id)
+        content.insertPhoto(id: id, at: caret)
+        caret = PageContent.Caret(block: id, offset: 0)
+        guard resumeTyping else { return }
+        resumeTyping = false
+        // Once the camera or gallery has gone, carry on writing under the picture.
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            field = .block(id)
+        }
+    }
+
+    private func removePhoto(_ id: UUID) {
+        field = nil
+        caret = nil
+        resizing = nil
+        content.removePhoto(id)
+        images[id] = nil
+        DraftStore.savePhoto(nil, id: id)
     }
 
     private func loadPicked(_ item: PhotosPickerItem?) async {
@@ -603,7 +754,7 @@ struct EntryEditor: View {
               let data = try? await item.loadTransferable(type: Data.self),
               let picked = UIImage(data: data)
         else { return }
-        setPhoto(picked)
+        addPhoto(picked)
         pickerItem = nil
     }
 
@@ -613,19 +764,32 @@ struct EntryEditor: View {
         restoreDraft()
         ready = true
         // Camera first. No camera, or turned off: straight to the page.
-        if startsWithCamera && CameraPicker.isUsable { showCamera = true } else { startBubbles() }
+        if startsWithCamera && CameraScreen.isUsable { showCamera = true } else { startBubbles() }
     }
 
     // MARK: Draft
 
     private func restoreDraft() {
         guard let saved = DraftStore.load() else { return }
-        note = saved.note
+        content = PageContent(lead: saved.note, blocks: saved.blocks ?? [])
+        if saved.blocks == nil && saved.hasPhoto {
+            // An older draft: its one photo sat above the note.
+            let block = PageBlock(text: saved.note)
+            content = PageContent(blocks: [block])
+            if let photo = DraftStore.loadPhoto() {
+                images[block.id] = photo
+                DraftStore.savePhoto(photo, id: block.id)
+            }
+        } else {
+            for block in content.blocks { images[block.id] = DraftStore.loadPhoto(id: block.id) }
+            // A picture that can't be read leaves the page; its writing stays.
+            for block in content.blocks where images[block.id] == nil { content.removePhoto(block.id) }
+        }
         isLocked = saved.isLocked
         pinned = saved.pinned
         stickers = saved.stickers
         tapes = saved.tapes
-        if saved.hasPhoto { image = DraftStore.loadPhoto() }
+        mood = saved.mood.flatMap(Mood.init(rawValue:))
         // Someone already writing doesn't need new questions.
         if !noteIsEmpty || pinned != nil { skippedPrompts = true }
     }
@@ -652,7 +816,7 @@ struct EntryEditor: View {
 
     private func submit() {
         guard canSave else { return }
-        focused = false
+        field = nil
         if SubmitNotice.shouldShow(skipped: skipNotice) {
             withAnimation(.easeOut(duration: 0.15)) { showNotice = true }
         } else {
@@ -662,16 +826,19 @@ struct EntryEditor: View {
 
     private func save() {
         guard canSave, !submitted else { return }
-        var photoName: String?
-        if let image {
-            guard let name = PhotoStore.save(image) else {
+        var page = content
+        var saved: [String] = []
+        for i in page.blocks.indices {
+            guard let image = images[page.blocks[i].id], let name = PhotoStore.save(image) else {
+                saved.forEach { PhotoStore.delete($0) }
                 alertMessage = "Couldn't save that photo. Try again."
                 return
             }
-            photoName = name
+            page.blocks[i].photo = name
+            saved.append(name)
         }
         submitted = true
-        let entry = Entry(note: note, photoFileName: photoName, isLocked: isLocked, question: pinned)
+        let entry = Entry(content: page, isLocked: isLocked, question: pinned, mood: mood?.rawValue)
         context.insert(entry)
         StickerPlacements.save(stickers, for: entry, owned: store.owned, context: context)
         TapePlacements.save(tapes, for: entry, owned: store.owned, context: context)
@@ -680,7 +847,7 @@ struct EntryEditor: View {
         } catch {
             // Keep the draft: it is now the only copy of the page.
             context.rollback()
-            PhotoStore.delete(photoName)
+            saved.forEach { PhotoStore.delete($0) }
             submitted = false
             alertMessage = "Couldn't save your entry. Try again."
             return

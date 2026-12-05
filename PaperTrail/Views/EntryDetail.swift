@@ -37,17 +37,9 @@ struct EntryDetail: View {
                     DiaryPage(
                         dateText: DiaryDate.text(entry.createdAt),
                         question: entry.question,
-                        hasPhoto: entry.photoFileName != nil,
                         stickers: stickers,
                         tapes: TapePlacements.page(tapePlacements),
-                        photo: {
-                            if let photo = entry.photoFileName { PhotoImage(fileName: photo, thumb: false) }
-                        },
-                        note: {
-                            Text(entry.note)
-                                .font(.hand(21))
-                                .foregroundStyle(Ink.graphite)
-                        }
+                        content: { pageContent(entry.page) }
                     )
 
                     // Saved entries can't be edited (user decision). Deleting is still allowed.
@@ -69,14 +61,37 @@ struct EntryDetail: View {
         }
     }
 
+    /// Text and pictures in the order they were written.
+    @ViewBuilder
+    private func pageContent(_ page: PageContent) -> some View {
+        if !page.lead.isEmpty { writing(page.lead) }
+        ForEach(page.blocks) { block in
+            PagePhoto(scale: block.size) { PhotoImage(fileName: block.photo, thumb: false) }
+            // An empty gap between two pictures keeps its line, so stickers stay where they were put.
+            if !block.text.isEmpty {
+                writing(block.text)
+            } else if block.id != page.blocks.last?.id {
+                writing(" ").accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func writing(_ text: String) -> some View {
+        Text(text)
+            .font(.hand(21))
+            .foregroundStyle(Ink.graphite)
+            .lineSpacing(5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func delete() {
-        let photo = entry.photoFileName
+        let photos = entry.photoNames
         StickerPlacements.removeAll(entryID: entry.id, context: context)
         TapePlacements.removeAll(entryID: entry.id, context: context)
         context.delete(entry)
         do {
             try context.save()
-            PhotoStore.delete(photo)   // only once the entry is really gone
+            photos.forEach { PhotoStore.delete($0) }   // only once the entry is really gone
         } catch {
             context.rollback()
         }

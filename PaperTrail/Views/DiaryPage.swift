@@ -7,17 +7,60 @@ enum DiaryDate {
     }
 }
 
-/// One diary page, drawn the same way when reading an entry and when writing one: date, taped
-/// photo, note, and a layer of stickers that can sit anywhere on top.
+/// A taped-in picture. It fills its frame from an overlay so a wide one never widens the page.
+/// `scale` shrinks width and height together, keeping the picture's shape, centred on the page.
+struct PagePhoto<Content: View, Controls: View>: View {
+    static var fullHeight: CGFloat { 240 }
+
+    var scale: Double = 1
+    @ViewBuilder var content: () -> Content
+    /// Editor only: drawn over the picture.
+    @ViewBuilder var controls: () -> Controls
+
+    var body: some View {
+        CentredShare(share: scale, fullHeight: Self.fullHeight) {
+            Color.clear
+                .overlay { content() }
+                .clipped()
+                .clipShape(SketchRect(seed: 70))
+                .overlay { SketchRect(seed: 70).stroke(Ink.graphite.opacity(0.85), lineWidth: 1.6) }
+                .overlay(alignment: .top) { Tape(seed: 4, color: Ink.marigold, angle: 4).offset(y: -10) }
+                .overlay { controls() }
+        }
+    }
+}
+
+extension PagePhoto where Controls == EmptyView {
+    init(scale: Double = 1, @ViewBuilder content: @escaping () -> Content) {
+        self.init(scale: scale, content: content, controls: { EmptyView() })
+    }
+}
+
+/// Gives its one child a share of the full width and the same share of the full height.
+private struct CentredShare: Layout {
+    let share: Double
+    let fullHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.replacingUnspecifiedDimensions().width, height: fullHeight * share)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let size = ProposedViewSize(width: bounds.width * share, height: bounds.height)
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: size)
+    }
+}
+
+/// One diary page, drawn the same way when reading an entry and when writing one: date, then
+/// writing and taped pictures in order, and a layer of stickers that can sit anywhere on top.
 /// Sticker positions are relative to this view, so keep editor-only controls outside it.
-struct DiaryPage<Photo: View, Note: View>: View {
+struct DiaryPage<Content: View>: View {
     let dateText: String
     /// The prompt question, shown under the date.
     var question: String?
     /// Editor only: remove the question, or tap it for new ones.
     var onDismissQuestion: (() -> Void)?
     var onTapQuestion: (() -> Void)?
-    let hasPhoto: Bool
     let stickers: [PlacedSticker]
     var tapes: [PlacedTape] = []
     var decorating = false
@@ -30,8 +73,8 @@ struct DiaryPage<Photo: View, Note: View>: View {
     /// The tape design being placed (tape placement mode).
     var tapePlacing: String?
     var onAddTape: ((PlacedTape) -> Void)?
-    @ViewBuilder var photo: () -> Photo
-    @ViewBuilder var note: () -> Note
+    /// The writing and pictures, top to bottom.
+    @ViewBuilder var content: () -> Content
 
     @State private var width: CGFloat = 0
 
@@ -61,19 +104,7 @@ struct DiaryPage<Photo: View, Note: View>: View {
                 QuestionNote(text: question, onDismiss: onDismissQuestion, onTap: onTapQuestion)
             }
 
-            if hasPhoto {
-                // The photo fills this frame from an overlay so a wide picture never widens the page.
-                Color.clear
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 240)
-                    .overlay { photo() }
-                    .clipped()
-                    .clipShape(SketchRect(seed: 70))
-                    .overlay { SketchRect(seed: 70).stroke(Ink.graphite.opacity(0.85), lineWidth: 1.6) }
-                    .overlay(alignment: .top) { Tape(seed: 4, color: Ink.marigold, angle: 4).offset(y: -10) }
-            }
-
-            note().frame(maxWidth: .infinity, alignment: .leading)
+            content().frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
